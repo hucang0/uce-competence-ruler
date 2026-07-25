@@ -1,0 +1,29 @@
+{
+  "analysis_id": "controlled_mouse_to_frog_reverse_transfer_v4_20260725",
+  "analysis_status": "post hoc reciprocity stress test; not preregistered and not independent validation",
+  "embedding_seeds": [42, 43],
+  "mouse_source": {
+    "dataset": "GSE135985 primary mouse digit series",
+    "depth": "exactly 500 raw UMIs per retained cell before UCE inference",
+    "eligible_macrophage_states": [
+      "lipid_phagocytic",
+      "inflammatory"
+    ],
+    "state_balance": "equal contribution of the two eligible state centroids within each deposited library",
+    "library_centroid": "mean of the two state-specific mean unit-cell embeddings, then unit normalized",
+    "ruler_fit": "dimension-wise least squares across six library centroids with intercept, day-14 indicator and regenerative-P3 indicator",
+    "ruler_direction": "unit-normalized coefficient of the regenerative-P3 indicator"
+  },
+  "frog_targets": {
+    "limb": "condition-B Tp63-positive epidermal cells; deposited-library median internal coordinate; stage 52 minus stage 58",
+    "limb_composition_control": "AER-free six-stratum composition-standardized library centroid; stage 52 minus stage 58",
+    "tail": "within-library median ROC coordinate minus median ordinary-epidermis coordinate"
+  },
+  "inference": {
+    "limb": "all 560 stage-label allocations preserving the observed 3/3/2 stage-52/56/58 counts",
+    "limb_composition_control": "all 10 allocations of three stage-52 and two stage-58 labels",
+    "tail": "all 2^14 within-library sign flips",
+    "mouse_label_control": "all nine within-day outcome-label allocations preserving the observed regenerative-library count",
+    "leave_one_mouse_library_out": "refit the ruler after omitting each of six mouse libraries"
+  }
+}

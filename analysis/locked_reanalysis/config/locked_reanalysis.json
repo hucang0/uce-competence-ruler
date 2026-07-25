@@ -1,0 +1,109 @@
+{
+  "analysis_id": "frog_mouse_locked_reanalysis_20260721",
+  "analysis_status": "locked reanalysis of previously seen data; not preregistered and not unseen validation",
+  "source": {
+    "limb_h5ad": "../data/processed/limb_tp63_epidermis_counts.h5ad",
+    "tail_h5ad": "../data/processed/tail_roc_epidermis_counts.h5ad",
+    "limb_embeddings_pattern": "../embeddings/limb_native_uce_seed{seed}.npy",
+    "tail_embeddings_pattern": "../embeddings/tail_native_uce_seed{seed}.npy",
+    "limb_condition": "B",
+    "limb_stages": [52, 58],
+    "exclude_cluster_exact": "AER",
+    "epidermal_families": {
+      "basal": "cluster starts with 'Tp63+ Basal'",
+      "znf750": "cluster starts with 'Tp63+ Znf750+'"
+    },
+    "cell_cycle_levels": ["G1", "S", "G2M"],
+    "minimum_cells_per_library_stratum": 5
+  },
+  "target": {
+    "primary_h5ad": "../mouse_digit_extension/data/processed/mouse_digit_uce_input.h5ad",
+    "primary_metadata": "../mouse_digit_extension/data/processed/mouse_digit_metadata.parquet",
+    "confirmation_h5ad": "../mouse_digit_extension/data/processed/mouse_digit_confirmation_uce_input.h5ad",
+    "confirmation_metadata": "../mouse_digit_extension/data/processed/mouse_digit_confirmation_metadata.parquet",
+    "primary_days": [10, 14],
+    "confirmation_days": [12, 17, 28],
+    "positive_outcome": "regenerative",
+    "negative_outcome": "nonregenerative",
+    "positive_level": "P3",
+    "negative_level": "P2"
+  },
+  "rarefaction": {
+    "depth_raw_umis_per_cell": 500,
+    "base_seed": 20260721,
+    "sampling": "multivariate hypergeometric without replacement",
+    "cell_rng": "BLAKE2b-128(base_seed|cell_id), row-order independent",
+    "retain_all_already_selected_cells": true
+  },
+  "embedding": {
+    "seeds": [42, 43],
+    "sample_size": 1024,
+    "pad_length": 1536,
+    "batch_size": 96,
+    "workers": 10,
+    "model_checkpoint": "../assets/33l_8ep_1024t_1280.torch",
+    "model_assets": "../../assets/uce",
+    "species_key": "mouse",
+    "official_float_padding_mask": true
+  },
+  "reader": {
+    "cell_embedding_normalization": "unit L2",
+    "six_strata": "epidermal family (basal, znf750) x cell-cycle phase (G1, S, G2M)",
+    "reference_weights": "equal-library mean of within-library stratum proportions across the five eligible source libraries",
+    "library_centroid": "weighted sum of stratum mean unit-cell embeddings, then unit L2",
+    "stage_centroid": "equal-library mean within stage, then unit L2",
+    "direction": "unit(stage52 centroid - stage58 centroid)",
+    "library_target_summary": "median cell score"
+  },
+  "leave_one_library_out": {
+    "reference_weights": "reuse full five-library fixed weights",
+    "heldout_margin": "heldout early score minus training late mean, or training early mean minus heldout late score",
+    "target_endpoints": "all five matched P3-minus-P2 library-median contrasts"
+  },
+  "macrophage_balance": {
+    "starting_lineage": "immune",
+    "normalization": "log1p(10000 * rarefied_count / 500)",
+    "gene_standardization": "within-cohort z score among immune cells",
+    "macrophage_identity": ["C1qa", "C1qb", "Adgre1", "Mrc1", "Csf1r", "Cd68"],
+    "neutrophil_identity": ["S100a8", "S100a9", "Retnlg", "Ly6g", "Mmp9"],
+    "macrophage_gate": "macrophage_identity module score > neutrophil_identity module score",
+    "state_modules": {
+      "lipid_phagocytic": ["Apoe", "C1qa", "C1qb", "C1qc", "Trem2", "Lpl"],
+      "resident_remodeling": ["Mrc1", "Folr2", "Lyve1", "Cd163", "Cbr2"],
+      "inflammatory": ["Il1b", "S100a8", "S100a9", "Cxcl2", "Ptgs2"],
+      "interferon": ["Isg15", "Ifit1", "Ifit3", "Irf7", "Oasl2"]
+    },
+    "state_assignment": "argmax of within-library robust-z module scores; ties resolved by module order in this file",
+    "minimum_genes_present_per_module": 3,
+    "minimum_cells_per_state_per_library": 10,
+    "eligible_state_scope": "evaluated separately within each cohort and required in every deposited library of that cohort",
+    "minimum_eligible_states": 2,
+    "library_summary": "equal mean of eligible state-specific median reader scores",
+    "no_fallback_if_nonevaluable": true
+  },
+  "controls": {
+    "limb_stage_label_allocations": "enumerate all 10 allocations of three stage-52 and two stage-58 labels",
+    "tail_roc_label_permutations": 1000,
+    "tail_permutation_seed": 20260722,
+    "tail_shuffle_scope": "within source library, preserving exact ROC and Epidermis counts",
+    "tail_bridge_metrics": [
+      "mean eligible limb-library median AER-minus-other score",
+      "composition-standardized non-AER stage52-minus-stage58 score"
+    ],
+    "unrelated_reader": "source-matched AER-free limb cycling (S or G2M) minus G1 direction, family-standardized and equal-library",
+    "random_directions": 10000,
+    "random_direction_seed": 20260723,
+    "random_distribution": "isotropic Gaussian directions normalized to unit L2",
+    "random_success": "all five matched P3-minus-P2 target contrasts are strictly positive",
+    "random_scalar_endpoint": "unweighted mean of the five matched contrasts"
+  },
+  "inference": {
+    "primary_exact_test": "all within-day outcome allocations at deposited-library level",
+    "five_contrast_sign_test": "exact one-sided binomial sign probability",
+    "empirical_p_correction": "(1 + null values at least observed) / (1 + number of null draws)",
+    "seed_rule": "report seeds separately; robustness requires the same direction in both seeds",
+    "no_cell_level_pseudoreplication": true,
+    "no_posthoc_depth_regression": true,
+    "no_negative_or_failed_result_suppression": true
+  }
+}

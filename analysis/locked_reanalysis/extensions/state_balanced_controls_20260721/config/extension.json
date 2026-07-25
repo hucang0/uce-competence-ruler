@@ -1,0 +1,23 @@
+{
+  "extension_id": "state_balanced_control_completion_20260721",
+  "status": "newly locked after inspection of the core audit; post-lock completeness extension",
+  "fixed_inputs": {
+    "core_results": "../../../results/locked_audit_results.json",
+    "primary_state_assignments": "../../../results/tables/primary_macrophage_state_assignments.csv.gz",
+    "confirmation_state_assignments": "../../../results/tables/confirmation_macrophage_state_assignments.csv.gz"
+  },
+  "readers": [
+    "full AER-free composition-standardized competence reader",
+    "five leave-one-source-library-out competence readers",
+    "all ten three-early/two-late source-stage allocations",
+    "source-matched AER-free cell-cycle reader"
+  ],
+  "random_directions_per_seed": 10000,
+  "random_direction_seed": 20260723,
+  "random_distribution": "isotropic Gaussian normalized to unit L2",
+  "target_aggregation": "reuse cohort-specific eligible macrophage states, equal-state mean of within-library state medians",
+  "scalar_endpoint": "unweighted mean of five matched P3-minus-P2 contrasts",
+  "success_endpoint": "all five matched contrasts strictly positive",
+  "empirical_p": "(1 + null values at least observed) / (1 + null draws)",
+  "no_new_state_assignment_or_eligibility_choice": true
+}
