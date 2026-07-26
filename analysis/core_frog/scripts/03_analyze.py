@@ -5,7 +5,6 @@ from __future__ import annotations
 import itertools
 import json
 import math
-import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -20,9 +19,8 @@ from sklearn.metrics import roc_auc_score
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
+ROOT = PACKAGE
 PROCESSED = ROOT / "data" / "processed"
-RAW = ROOT / "data" / "raw"
 EMBEDDINGS = ROOT / "embeddings"
 RESULTS = PACKAGE / "analysis" / "core_frog" / "results"
 PROVENANCE = ROOT / "provenance"
@@ -143,20 +141,6 @@ def exact_stage_permutation_p(frame: pd.DataFrame) -> tuple[float, float]:
     return observed, float(np.mean(np.asarray(null) >= observed - 1e-12))
 
 
-def exact_group_permutation_p(values: np.ndarray, labels: np.ndarray, positive: str) -> tuple[float, float]:
-    values = np.asarray(values, dtype=float)
-    labels = np.asarray(labels, dtype=str)
-    n_positive = int((labels == positive).sum())
-    observed = float(values[labels == positive].mean() - values[labels != positive].mean())
-    null = []
-    indices = np.arange(len(values))
-    for chosen in itertools.combinations(indices, n_positive):
-        mask = np.zeros(len(values), dtype=bool)
-        mask[list(chosen)] = True
-        null.append(values[mask].mean() - values[~mask].mean())
-    return observed, float(np.mean(np.asarray(null) >= observed - 1e-12))
-
-
 def standardized_mean(values_a: np.ndarray, values_b: np.ndarray) -> float:
     a, b = np.asarray(values_a, float), np.asarray(values_b, float)
     pooled = math.sqrt(
@@ -170,14 +154,11 @@ def evaluate_representation(
     name: str,
     source,
     limb,
-    human,
     source_obs: pd.DataFrame,
     limb_obs: pd.DataFrame,
-    human_obs: pd.DataFrame,
 ) -> tuple[dict[str, object], dict[str, np.ndarray]]:
     fit = fit_source_reader(source, source_obs)
     limb_scores = dot_rows(l2_normalize(limb), fit.direction)
-    human_scores = dot_rows(l2_normalize(human), fit.direction)
 
     eligible_rows: list[dict[str, object]] = []
     for sample in sorted(limb_obs["sample"].astype(str).unique()):
@@ -219,37 +200,12 @@ def evaluate_representation(
     competence_ordered = bool(stage_means[52] > stage_means[56] > stage_means[58])
     competence_pass = bool(competence_ordered and competence_p <= 0.05)
 
-    donor = (
-        pd.DataFrame(
-            {
-                "donor": human_obs["donor"].astype(str).to_numpy(),
-                "outcome": human_obs["outcome"].astype(str).to_numpy(),
-                "score": human_scores,
-                "above_source_epi_95": human_scores > fit.source_threshold_95,
-            }
-        )
-        .groupby(["donor", "outcome"], observed=True)
-        .agg(median_score=("score", "median"), fraction_above_source_epi_95=("above_source_epi_95", "mean"), n_cells=("score", "size"))
-        .reset_index()
-    )
-    human_effect, human_p = exact_group_permutation_p(
-        donor.median_score.to_numpy(), donor.outcome.astype(str).to_numpy(), "healer"
-    )
-    sensitivity_effect, sensitivity_p = exact_group_permutation_p(
-        donor.fraction_above_source_epi_95.to_numpy(), donor.outcome.astype(str).to_numpy(), "healer"
-    )
-    human_pass = bool(human_effect > 0 and human_p <= 0.05)
-
     identity_std = float(identity.difference.mean() / identity.difference.std(ddof=1))
     competence_std = standardized_mean(
         competence.loc[competence.stage.eq(52), "median_score"].to_numpy(),
         competence.loc[competence.stage.eq(58), "median_score"].to_numpy(),
     )
-    human_std = standardized_mean(
-        donor.loc[donor.outcome.eq("healer"), "median_score"].to_numpy(),
-        donor.loc[donor.outcome.eq("nonhealer"), "median_score"].to_numpy(),
-    )
-    mean_std = float(np.nanmean([identity_std, competence_std, human_std]))
+    mean_std = float(np.nanmean([identity_std, competence_std]))
     result = {
         "name": name,
         "source": {
@@ -282,23 +238,13 @@ def evaluate_representation(
             "pass": competence_pass,
             "libraries": competence.to_dict("records"),
         },
-        "human_healing": {
-            "healer_minus_nonhealer": human_effect,
-            "exact_one_sided_p": human_p,
-            "standardized_effect": human_std,
-            "pass": human_pass,
-            "rare_state_fraction_effect": sensitivity_effect,
-            "rare_state_fraction_p_sensitivity_only": sensitivity_p,
-            "donors": donor.to_dict("records"),
-        },
-        "all_three_biological_endpoints_pass": bool(identity_pass and competence_pass and human_pass),
+        "all_reported_endpoints_pass": bool(identity_pass and competence_pass),
         "mean_standardized_effect": mean_std,
     }
     arrays = {
         "direction": fit.direction,
         "source_scores": fit.source_scores,
         "limb_scores": limb_scores,
-        "human_scores": human_scores,
     }
     return result, arrays
 
@@ -352,11 +298,7 @@ def log_normalize(counts: sparse.csr_matrix) -> sparse.csr_matrix:
     return normalized.tocsr()
 
 
-def build_expression_representations(
-    source_obs: pd.DataFrame,
-    limb_obs: pd.DataFrame,
-    human_obs: pd.DataFrame,
-) -> dict[str, tuple[object, object, object]]:
+def build_expression_representations() -> dict[str, tuple[object, object, object]]:
     sparse_paths = [
         RESULTS / "shared_source_lognorm.npz",
         RESULTS / "shared_limb_lognorm.npz",
@@ -384,10 +326,9 @@ def build_expression_representations(
         }
     source_counts, _, xla_genes = read_counts(PROCESSED / "tail_roc_epidermis_counts.h5ad")
     limb_counts, _, limb_genes = read_counts(PROCESSED / "limb_tp63_epidermis_counts.h5ad")
-    human_obj = ad.read_h5ad(RAW / "gse165816_dfu_outcome_counts.h5ad")
-    epithelial_mask = human_obj.obs.marker_lineage.eq("epithelial").to_numpy()
+    human_obj = ad.read_h5ad(PROCESSED / "human_epithelial_context_counts.h5ad")
     human_source = human_obj.layers["counts"] if "counts" in human_obj.layers else human_obj.X
-    human_counts = human_source[epithelial_mask].tocsr()
+    human_counts = human_source.tocsr()
     human_genes = human_obj.var_names.astype(str).to_numpy()
     xla_symbols = {base_symbol(gene) for gene in xla_genes}
     human_symbols = {str(gene).upper() for gene in human_genes}
@@ -454,22 +395,18 @@ def build_expression_representations(
     }
 
 
-def load_obs() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, np.ndarray]:
+def load_obs() -> tuple[pd.DataFrame, pd.DataFrame]:
     source = ad.read_h5ad(PROCESSED / "tail_roc_epidermis_counts.h5ad", backed="r")
     source_obs = source.obs.copy().reset_index(drop=True)
     source.file.close()
     limb = ad.read_h5ad(PROCESSED / "limb_tp63_epidermis_counts.h5ad", backed="r")
     limb_obs = limb.obs.copy().reset_index(drop=True)
     limb.file.close()
-    human = ad.read_h5ad(RAW / "gse165816_dfu_outcome_counts.h5ad", backed="r")
-    epithelial_mask = human.obs.marker_lineage.eq("epithelial").to_numpy()
-    human_obs = human.obs.loc[epithelial_mask].copy().reset_index(drop=True)
-    human.file.close()
-    return source_obs, limb_obs, human_obs, epithelial_mask
+    return source_obs, limb_obs
 
 
 def main() -> None:
-    source_obs, limb_obs, human_obs, epithelial_mask = load_obs()
+    source_obs, limb_obs = load_obs()
     representations: dict[str, tuple[object, object, object]] = {}
     for family, stems in {
         "native_full_gene_UCE": ("tail_native", "limb_native"),
@@ -478,131 +415,26 @@ def main() -> None:
         for seed in (42, 43):
             source = np.load(EMBEDDINGS / f"{stems[0]}_uce_seed{seed}.npy", mmap_mode="r")
             limb = np.load(EMBEDDINGS / f"{stems[1]}_uce_seed{seed}.npy", mmap_mode="r")
-            human_all = np.load(EMBEDDINGS / f"human_dfu_uce_seed{seed}.npy", mmap_mode="r")
-            human = np.asarray(human_all[epithelial_mask])
-            representations[f"{family}_seed{seed}"] = (source, limb, human)
-    representations.update(build_expression_representations(source_obs, limb_obs, human_obs))
+            representations[f"{family}_seed{seed}"] = (source, limb, None)
+    representations.update(build_expression_representations())
 
     results: dict[str, dict[str, object]] = {}
     score_frames = {
         "source": source_obs.copy(),
         "limb": limb_obs.copy(),
-        "human": human_obs.copy(),
     }
-    score_arrays: dict[str, dict[str, np.ndarray]] = {}
     for name, (source, limb, human) in representations.items():
         print(f"Evaluating {name}", flush=True)
-        result, arrays = evaluate_representation(
-            name, source, limb, human, source_obs, limb_obs, human_obs
-        )
+        result, arrays = evaluate_representation(name, source, limb, source_obs, limb_obs)
         results[name] = result
-        score_arrays[name] = arrays
         score_frames["source"][name] = arrays["source_scores"]
         score_frames["limb"][name] = arrays["limb_scores"]
-        score_frames["human"][name] = arrays["human_scores"]
 
     for kind, frame in score_frames.items():
         frame.to_csv(RESULTS / f"{kind}_cell_scores.csv.gz", index=False, compression="gzip")
 
-    seed_robustness: dict[str, dict[str, object]] = {}
-    for family in ("native_full_gene_UCE", "tropicalis_symbol_collapsed_UCE"):
-        a = score_arrays[f"{family}_seed42"]
-        b = score_arrays[f"{family}_seed43"]
-        same_cell = {
-            key.replace("_scores", ""): float(stats.spearmanr(a[key], b[key]).statistic)
-            for key in ("source_scores", "limb_scores", "human_scores")
-        }
-        name42, name43 = f"{family}_seed42", f"{family}_seed43"
-        inferential: dict[str, float] = {}
-        for endpoint, field in (
-            ("identity_library_differences", "identity_transfer"),
-            ("competence_library_medians", "competence_ordering"),
-            ("human_donor_medians", "human_healing"),
-        ):
-            if field == "identity_transfer":
-                left = pd.DataFrame(results[name42][field]["libraries"]).sort_values("sample").difference
-                right = pd.DataFrame(results[name43][field]["libraries"]).sort_values("sample").difference
-            elif field == "competence_ordering":
-                left = pd.DataFrame(results[name42][field]["libraries"]).sort_values("sample").median_score
-                right = pd.DataFrame(results[name43][field]["libraries"]).sort_values("sample").median_score
-            else:
-                left = pd.DataFrame(results[name42][field]["donors"]).sort_values("donor").median_score
-                right = pd.DataFrame(results[name43][field]["donors"]).sort_values("donor").median_score
-            inferential[endpoint] = float(stats.spearmanr(left, right).statistic)
-        seed_robustness[family] = {
-            "same_cell_descriptive": same_cell,
-            "inferential_unit": inferential,
-            "inferential_unit_minimum": min(inferential.values()),
-            "source_reader_direction_cosine": float(np.dot(a["direction"], b["direction"])),
-        }
-
-    native_names = ["native_full_gene_UCE_seed42", "native_full_gene_UCE_seed43"]
-    native_biology = all(results[name]["all_three_biological_endpoints_pass"] for name in native_names)
-    native_loo = all(
-        results[name]["source"]["min_LOO_direction_cosine"] >= 0.80
-        and results[name]["source"]["min_LOO_ROC_AUROC_eligible"] >= 0.70
-        for name in native_names
-    )
-    native_seed = bool(
-        seed_robustness["native_full_gene_UCE"]["inferential_unit_minimum"] >= 0.75
-        and seed_robustness["native_full_gene_UCE"]["source_reader_direction_cosine"] >= 0.80
-    )
-    robustness_pass = bool(native_loo and native_seed)
-
-    family_summary = {
-        "native_full_gene_UCE": {
-            "passes_all_endpoints": native_biology,
-            "mean_standardized_effect": float(np.mean([results[name]["mean_standardized_effect"] for name in native_names])),
-        },
-        "tropicalis_symbol_collapsed_UCE": {
-            "passes_all_endpoints": all(
-                results[f"tropicalis_symbol_collapsed_UCE_seed{seed}"]["all_three_biological_endpoints_pass"]
-                for seed in (42, 43)
-            ),
-            "mean_standardized_effect": float(
-                np.mean(
-                    [results[f"tropicalis_symbol_collapsed_UCE_seed{seed}"]["mean_standardized_effect"] for seed in (42, 43)]
-                )
-            ),
-        },
-    }
-    for name in ("direct_shared_symbol_expression", "strict_shared_symbol_source_only_SVD"):
-        family_summary[name] = {
-            "passes_all_endpoints": results[name]["all_three_biological_endpoints_pass"],
-            "mean_standardized_effect": results[name]["mean_standardized_effect"],
-        }
-    other_source_only = {key: value for key, value in family_summary.items() if key != "native_full_gene_UCE"}
-    uniquely_passes = bool(native_biology and not any(value["passes_all_endpoints"] for value in other_source_only.values()))
-    largest_effect = bool(
-        native_biology
-        and family_summary["native_full_gene_UCE"]["mean_standardized_effect"]
-        > max(value["mean_standardized_effect"] for value in other_source_only.values())
-    )
-    foundation_value = bool(uniquely_passes or largest_effect)
-
-    if native_biology and robustness_pass and foundation_value:
-        status = "GO_PAPER"
-    elif native_biology:
-        status = "GO_BIOLOGY_REPORT"
-    else:
-        status = "NO_GO"
-    decision = {
-        "status": status,
-        "native_UCE_biological_endpoints_pass": native_biology,
-        "robustness_pass": robustness_pass,
-        "foundation_model_value_pass": foundation_value,
-        "foundation_value_uniquely_passes": uniquely_passes,
-        "foundation_value_largest_mean_standardized_effect": largest_effect,
-        "seed_robustness": seed_robustness,
-        "family_summary": family_summary,
-        "target_aware_Harmony_context": {
-            "passes_all_endpoints": results["target_aware_Harmony_context"]["all_three_biological_endpoints_pass"],
-            "mean_standardized_effect": results["target_aware_Harmony_context"]["mean_standardized_effect"],
-        },
-    }
     write_json(RESULTS / "representation_results.json", results)
-    write_json(RESULTS / "final_decision.json", decision)
-    print(json.dumps(serializable(decision), indent=2), flush=True)
+    print(f"Wrote {len(results)} representation comparisons", flush=True)
 
 
 if __name__ == "__main__":

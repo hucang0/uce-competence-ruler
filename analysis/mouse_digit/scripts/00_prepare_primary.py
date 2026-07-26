@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 from pathlib import Path
 
 import anndata as ad
@@ -16,8 +15,8 @@ from sklearn.cluster import KMeans
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-AMPHIBIAN = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
-ROOT = Path(os.environ.get("MOUSE_DIGIT_EXTENSION_ROOT", PACKAGE / "analysis" / "mouse_digit"))
+AMPHIBIAN = PACKAGE
+ROOT = PACKAGE / "analysis" / "mouse_digit"
 RAW = ROOT / "data" / "raw" / "GSE135985" / "processed"
 PROCESSED = ROOT / "data" / "processed"
 PROVENANCE = ROOT / "provenance"

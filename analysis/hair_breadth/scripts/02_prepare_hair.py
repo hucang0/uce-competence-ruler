@@ -5,7 +5,6 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
-import os
 import shutil
 from pathlib import Path
 
@@ -18,7 +17,7 @@ from sklearn.cluster import KMeans
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("HAIR_BREADTH_ROOT", PACKAGE / "analysis/hair_breadth"))
+ROOT = PACKAGE / "analysis" / "hair_breadth"
 RAW = ROOT / "data/raw/GSE153596/loom"
 PROCESSED = ROOT / "data/processed"
 
@@ -187,6 +186,8 @@ def proportional_equal_cap(obs: pd.DataFrame, cap: int = 700) -> np.ndarray:
 
 
 def main() -> None:
+    PROCESSED.mkdir(parents=True, exist_ok=True)
+    (ROOT / "provenance").mkdir(parents=True, exist_ok=True)
     combined, input_manifest = read_samples(decompress_all())
     n_before = int(combined.n_obs)
     combined.var["mt"] = combined.var_names.astype(str).str.upper().str.startswith("MT-")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -13,11 +12,10 @@ from torch import nn
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
+ROOT = PACKAGE
 HERE = PACKAGE / "analysis" / "sampling_robustness"
-WORKSPACE = Path(os.environ.get("BMI_UCE_WORKSPACE", PACKAGE))
 sys.path.insert(0, str(PACKAGE / "analysis" / "core_frog" / "scripts"))
-sys.path.insert(0, str(WORKSPACE / "src"))
+sys.path.insert(0, str(PACKAGE / "src"))
 
 from bmi_uce.uce_inference import load_published_uce_model
 from uce_runtime import build_native_gene_map, load_counts, run_dataset
@@ -99,15 +97,15 @@ def main() -> None:
 
     manifest = {
         "design": "full-gene canonical UCE; 1024 expression-weighted draws with replacement",
-        "checkpoint": str(checkpoint),
+        "checkpoint": str(checkpoint.relative_to(PACKAGE)),
         "checkpoint_sha256": sha256(checkpoint),
-        "native_tokens": str(ASSETS / "xla_pe_tokens.torch"),
+        "native_tokens": "assets/xla_pe_tokens.torch",
         "native_tokens_sha256": sha256(ASSETS / "xla_pe_tokens.torch"),
         "all_seeds": list(ALL_SEEDS),
         "new_seeds_generated_here": list(NEW_SEEDS),
         "reused_external": {
             str(seed): {
-                stem: str(ROOT / f"embeddings/{stem}_native_uce_seed{seed}.npy")
+                stem: f"embeddings/{stem}_native_uce_seed{seed}.npy"
                 for stem in jobs
             }
             for seed in (42, 43)

@@ -2,9 +2,9 @@
   "extension_id": "state_balanced_control_completion_20260721",
   "status": "newly locked after inspection of the core audit; post-lock completeness extension",
   "fixed_inputs": {
-    "core_results": "../../../results/locked_audit_results.json",
-    "primary_state_assignments": "../../../results/tables/primary_macrophage_state_assignments.csv.gz",
-    "confirmation_state_assignments": "../../../results/tables/confirmation_macrophage_state_assignments.csv.gz"
+    "core_results": "../../results/locked_audit_results.json",
+    "primary_state_assignments": "../../results/tables/primary_macrophage_state_assignments.csv.gz",
+    "confirmation_state_assignments": "../../results/tables/confirmation_macrophage_state_assignments.csv.gz"
   },
   "readers": [
     "full AER-free composition-standardized competence reader",

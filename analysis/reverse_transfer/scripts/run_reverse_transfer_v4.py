@@ -7,7 +7,6 @@ import gzip
 import hashlib
 import itertools
 import json
-import os
 from pathlib import Path
 
 import anndata as ad
@@ -18,9 +17,7 @@ import pandas as pd
 SCRIPT = Path(__file__).resolve()
 ROOT = SCRIPT.parents[1]
 PACKAGE = SCRIPT.parents[3]
-AMPHIBIAN = Path(
-    os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", str(PACKAGE))
-).resolve()
+AMPHIBIAN = PACKAGE
 LOCKED_EXTERNAL = PACKAGE / "analysis" / "locked_reanalysis"
 CONFIG_PATH = ROOT / "config" / "reverse_transfer_v4.json"
 RESULTS = ROOT / "results"
@@ -74,8 +71,16 @@ def serializable(value):
     if isinstance(value, (np.bool_,)):
         return bool(value)
     if isinstance(value, Path):
-        return str(value)
+        return public_path(value)
     return value
+
+
+def public_path(path: Path) -> str:
+    resolved = path.resolve()
+    try:
+        return str(resolved.relative_to(PACKAGE))
+    except ValueError:
+        return path.name
 
 
 def write_json(path: Path, payload) -> None:
@@ -120,7 +125,11 @@ def input_paths(seeds: list[int]) -> dict[str, Path]:
         paths[f"tail_embedding_seed{seed}"] = (
             AMPHIBIAN / f"embeddings/tail_native_uce_seed{seed}.npy"
         )
-    missing = [f"{key}: {path}" for key, path in paths.items() if not path.is_file()]
+    missing = [
+        f"{key}: {public_path(path)}"
+        for key, path in paths.items()
+        if not path.is_file()
+    ]
     if missing:
         raise FileNotFoundError("Missing reverse-transfer input(s):\n" + "\n".join(missing))
     return paths
@@ -688,7 +697,7 @@ def main() -> None:
         PROVENANCE / "input_checksums.json",
         {
             key: {
-                "path": str(path),
+                "path": public_path(path),
                 "bytes": path.stat().st_size,
                 "sha256": sha256(path),
             }

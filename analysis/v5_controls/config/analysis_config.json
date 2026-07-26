@@ -1,0 +1,14 @@
+{
+  "analysis_id": "version5_selection_and_source_geometry_controls_20260725",
+  "status": "post hoc sensitivity after Version 4 inspection",
+  "uce_seeds": [42, 43],
+  "random_directions_per_family_per_seed": 10000,
+  "uniform_direction_seed": 20260723,
+  "covariance_direction_seed": 20260725,
+  "source_pca_variance_fraction": 0.9,
+  "minimum_cells_per_outcome_per_lineage_time": 20,
+  "lineage_selection_rule": "maximum positive matched contrasts, then maximum five-contrast mean",
+  "empirical_p_correction": "(1 + null values at least observed) / (1 + null draws)",
+  "inferential_unit": "deposited library",
+  "target_times": ["primary_d10", "primary_d14", "second_d12", "second_d17", "second_d28"]
+}

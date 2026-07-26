@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import platform
 import sys
 from pathlib import Path
 
@@ -12,7 +11,15 @@ import numpy as np
 import pandas as pd
 from scipy import sparse
 
-from locked_common import ROOT, load_config, resolve_root, sha256, verify_lock, write_json
+from locked_common import (
+    ROOT,
+    load_config,
+    public_path,
+    resolve_root,
+    sha256,
+    verify_lock,
+    write_json,
+)
 
 
 def cell_rng(base_seed: int, cell_id: str) -> np.random.Generator:
@@ -80,7 +87,7 @@ def process(cohort: str, input_path: Path, metadata_path: Path, depth: int, seed
         "base_seed": seed,
         "sampling": "multivariate hypergeometric without replacement",
         "cell_rng": "BLAKE2b-128(base_seed|cell_id), little-endian uint32 SeedSequence",
-        "input_path": str(input_path),
+        "input_path": public_path(input_path),
         "input_sha256": sha256(input_path),
     }
     output_path = ROOT / "data" / "processed" / f"mouse_digit_{cohort}_rarefied500.h5ad"
@@ -89,11 +96,11 @@ def process(cohort: str, input_path: Path, metadata_path: Path, depth: int, seed
     obj.file.close() if getattr(obj, "file", None) is not None else None
     return {
         "cohort": cohort,
-        "input": str(input_path),
+        "input": public_path(input_path),
         "input_sha256": sha256(input_path),
-        "metadata": str(metadata_path),
+        "metadata": public_path(metadata_path),
         "metadata_sha256": sha256(metadata_path),
-        "output": str(output_path),
+        "output": public_path(output_path),
         "output_sha256": sha256(output_path),
         "n_cells": int(rare.shape[0]),
         "n_genes": int(rare.shape[1]),
@@ -129,7 +136,6 @@ def main() -> None:
         "analysis_id": config["analysis_id"],
         "lock_verified_files": verified,
         "python": sys.version,
-        "platform": platform.platform(),
         "numpy": np.__version__,
         "anndata": ad.__version__,
         "records": records,

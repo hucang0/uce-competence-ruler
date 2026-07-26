@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import itertools
 import json
-import os
 import re
 from pathlib import Path
 
@@ -16,8 +15,8 @@ from sklearn.decomposition import TruncatedSVD
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("HAIR_BREADTH_ROOT", PACKAGE / "analysis/hair_breadth"))
-AMPHIBIAN = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
+ROOT = PACKAGE / "analysis" / "hair_breadth"
+AMPHIBIAN = PACKAGE
 RESULTS = ROOT / "results"
 HOMEOL = re.compile(r"\.(?:L|S)$", re.IGNORECASE)
 
@@ -138,6 +137,7 @@ def score_target(
 
 
 def main() -> None:
+    RESULTS.mkdir(parents=True, exist_ok=True)
     source_counts, source_obs, source_genes = read_counts(
         AMPHIBIAN / "data/processed/limb_tp63_epidermis_counts.h5ad"
     )

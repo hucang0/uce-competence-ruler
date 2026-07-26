@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -12,11 +11,10 @@ import torch
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("HAIR_BREADTH_ROOT", PACKAGE / "analysis/hair_breadth"))
-AMPHIBIAN = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
-WORKSPACE = Path(os.environ.get("BMI_UCE_WORKSPACE", PACKAGE))
+ROOT = PACKAGE / "analysis" / "hair_breadth"
+AMPHIBIAN = PACKAGE
 sys.path.insert(0, str(PACKAGE / "analysis" / "core_frog" / "scripts"))
-sys.path.insert(0, str(WORKSPACE / "src"))
+sys.path.insert(0, str(PACKAGE / "src"))
 
 from bmi_uce.uce_inference import load_published_uce_model  # noqa: E402
 from uce_runtime import build_published_gene_map, run_dataset  # noqa: E402

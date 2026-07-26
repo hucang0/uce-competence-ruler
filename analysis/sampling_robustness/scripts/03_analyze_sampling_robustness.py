@@ -5,7 +5,6 @@ from __future__ import annotations
 import importlib.util
 import itertools
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -15,22 +14,19 @@ import pandas as pd
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
+ROOT = PACKAGE
 HERE = PACKAGE / "analysis" / "sampling_robustness"
 RESULTS = HERE / "results"
-SOURCE = HERE / "source_data"
+TABLES = RESULTS / "tables"
 CANON_OUT = HERE / "embeddings/canonical"
-ALT_OUT = HERE / "embeddings/alternative"
 SEEDS = tuple(range(42, 52))
-ALT_SEEDS = (42, 43)
-METHODS = ("weighted_without_replacement", "top_expression_1024")
 
 
 def load_manuscript_analysis():
     path = PACKAGE / "analysis/core_frog/scripts/03_analyze.py"
     spec = importlib.util.spec_from_file_location("manuscript_analysis", path)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"Cannot load {path}")
+        raise RuntimeError(f"Cannot load {path.relative_to(PACKAGE)}")
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -78,16 +74,15 @@ def canonical_path(dataset: str, seed: int) -> Path:
     return CANON_OUT / f"{dataset}_full_gene_canonical_seed{seed}.npy"
 
 
-def alternative_path(dataset: str, method: str, seed: int) -> Path:
-    return ALT_OUT / f"{dataset}_full_gene_{method}_seed{seed}.npy"
-
-
 def load_normalized(path: Path, expected_rows: int) -> np.ndarray:
     if not path.exists():
         raise FileNotFoundError(path)
     x = np.load(path)
     if x.shape != (expected_rows, 1280):
-        raise ValueError(f"{path}: expected {(expected_rows,1280)}, found {x.shape}")
+        raise ValueError(
+            f"{path.relative_to(PACKAGE)}: "
+            f"expected {(expected_rows, 1280)}, found {x.shape}"
+        )
     return l2_rows(x)
 
 
@@ -196,7 +191,7 @@ def summarize_rows(frame: pd.DataFrame) -> dict:
 
 def main() -> None:
     RESULTS.mkdir(parents=True, exist_ok=True)
-    SOURCE.mkdir(parents=True, exist_ok=True)
+    TABLES.mkdir(parents=True, exist_ok=True)
     tail_obj = ad.read_h5ad(ROOT / "data/processed/tail_roc_epidermis_counts.h5ad", backed="r")
     tail_obs = tail_obj.obs.copy().reset_index(drop=True)
     tail_names = tail_obj.obs_names.astype(str).to_numpy(copy=True)
@@ -245,7 +240,7 @@ def main() -> None:
                 }
             )
     cell_frame = pd.DataFrame(cell_rows)
-    cell_frame.to_csv(SOURCE / "canonical_cell_to_ensemble_cosines.tsv", sep="\t", index=False)
+    cell_frame.to_csv(TABLES / "canonical_cell_to_ensemble_cosines.tsv", sep="\t", index=False)
 
     # Pairwise same-cell and source-reader cosines.
     pairwise_rows = []
@@ -276,8 +271,8 @@ def main() -> None:
         )
     pairwise_frame = pd.DataFrame(pairwise_rows)
     reader_frame = pd.DataFrame(reader_rows)
-    pairwise_frame.to_csv(SOURCE / "canonical_pairwise_cell_cosines.tsv", sep="\t", index=False)
-    reader_frame.to_csv(SOURCE / "canonical_reader_cosine_matrix.tsv", sep="\t", index=False)
+    pairwise_frame.to_csv(TABLES / "canonical_pairwise_cell_cosines.tsv", sep="\t", index=False)
+    reader_frame.to_csv(TABLES / "canonical_reader_cosine_matrix.tsv", sep="\t", index=False)
 
     # All 10 x 10 end-to-end source-reader/target-embedding combinations.
     cross_rows = []
@@ -288,7 +283,7 @@ def main() -> None:
         cross_details[key] = endpoint
         cross_rows.append(endpoint_row(key, source_seed, target_seed, endpoint))
     cross_frame = pd.DataFrame(cross_rows)
-    cross_frame.to_csv(SOURCE / "canonical_10x10_transfer.tsv", sep="\t", index=False)
+    cross_frame.to_csv(TABLES / "canonical_10x10_transfer.tsv", sep="\t", index=False)
 
     ensemble_endpoint = evaluate_target(ensemble_direction, ensemble_limb, limb_obs)
 
@@ -316,7 +311,7 @@ def main() -> None:
         )
         convergence_rows.append(row)
     convergence_frame = pd.DataFrame(convergence_rows)
-    convergence_frame.to_csv(SOURCE / "canonical_nested_convergence.tsv", sep="\t", index=False)
+    convergence_frame.to_csv(TABLES / "canonical_nested_convergence.tsv", sep="\t", index=False)
 
     # Leave-one-seed-out ensemble stability.
     loseed_rows = []
@@ -342,107 +337,12 @@ def main() -> None:
         )
         loseed_rows.append(row)
     loseed_frame = pd.DataFrame(loseed_rows)
-    loseed_frame.to_csv(SOURCE / "canonical_leave_one_seed_out.tsv", sep="\t", index=False)
-
-    # Alternative full-gene sampling-method sensitivity.
-    alt_cross_rows = []
-    method_rows = []
-    alternative_details = {}
-    method_ensemble_directions = {
-        "canonical_weighted_with_replacement": ensemble_direction,
-    }
-    method_ensemble_limbs = {
-        "canonical_weighted_with_replacement": ensemble_limb,
-    }
-    for method in METHODS:
-        alt_tail = {
-            seed: load_normalized(alternative_path("tail", method, seed), len(tail_obs))
-            for seed in ALT_SEEDS
-        }
-        alt_limb = {
-            seed: load_normalized(alternative_path("limb", method, seed), len(limb_obs))
-            for seed in ALT_SEEDS
-        }
-        alt_fits = {seed: MA.fit_source_reader(alt_tail[seed], tail_obs) for seed in ALT_SEEDS}
-        alt_dirs = {seed: unit(alt_fits[seed].direction) for seed in ALT_SEEDS}
-        detail = {"cross_seed": {}}
-        for source_seed, target_seed in itertools.product(ALT_SEEDS, repeat=2):
-            endpoint = evaluate_target(alt_dirs[source_seed], alt_limb[target_seed], limb_obs)
-            key = f"source{source_seed}_target{target_seed}"
-            detail["cross_seed"][key] = endpoint
-            row = endpoint_row(f"{method}_{key}", source_seed, target_seed, endpoint)
-            row["method"] = method
-            alt_cross_rows.append(row)
-
-        alt_tail_ens = mean_unit_embedding([alt_tail[s] for s in ALT_SEEDS])
-        alt_limb_ens = mean_unit_embedding([alt_limb[s] for s in ALT_SEEDS])
-        alt_ens_fit = MA.fit_source_reader(alt_tail_ens, tail_obs)
-        alt_ens_dir = unit(alt_ens_fit.direction)
-        alt_endpoint = evaluate_target(alt_ens_dir, alt_limb_ens, limb_obs)
-        method_ensemble_directions[method] = alt_ens_dir
-        method_ensemble_limbs[method] = alt_limb_ens
-        detail["ensemble_endpoint"] = alt_endpoint
-        method_rows.append(
-            {
-                "method": method,
-                "n_seeds": 2,
-                "tail_cell_cosine_to_canonical10_median": float(
-                    np.median(np.sum(alt_tail_ens * ensemble_tail, axis=1))
-                ),
-                "limb_cell_cosine_to_canonical10_median": float(
-                    np.median(np.sum(alt_limb_ens * ensemble_limb, axis=1))
-                ),
-                "reader_cosine_to_canonical10": float(alt_ens_dir @ ensemble_direction),
-                **endpoint_row(method, "ensemble", "ensemble", alt_endpoint),
-            }
-        )
-        alternative_details[method] = detail
-
-    # Include canonical ensemble as the reference row in the method table.
-    canonical_method_row = {
-        "method": "canonical_weighted_with_replacement",
-        "n_seeds": 10,
-        "tail_cell_cosine_to_canonical10_median": 1.0,
-        "limb_cell_cosine_to_canonical10_median": 1.0,
-        "reader_cosine_to_canonical10": 1.0,
-        **endpoint_row(
-            "canonical_weighted_with_replacement",
-            "ensemble",
-            "ensemble",
-            ensemble_endpoint,
-        ),
-    }
-    method_frame = pd.DataFrame([canonical_method_row] + method_rows)
-    alt_cross_frame = pd.DataFrame(alt_cross_rows)
-    method_frame.to_csv(SOURCE / "sampling_method_ensemble_sensitivity.tsv", sep="\t", index=False)
-    alt_cross_frame.to_csv(SOURCE / "alternative_2x2_transfer.tsv", sep="\t", index=False)
-
-    # Cross source-method and target-method ensembles to localize method dependence.
-    method_cross_rows = []
-    method_cross_details = {}
-    method_order = (
-        "canonical_weighted_with_replacement",
-        "weighted_without_replacement",
-        "top_expression_1024",
-    )
-    for source_method, target_method in itertools.product(method_order, repeat=2):
-        endpoint = evaluate_target(
-            method_ensemble_directions[source_method], method_ensemble_limbs[target_method], limb_obs
-        )
-        key = f"source={source_method}|target={target_method}"
-        method_cross_details[key] = endpoint
-        row = endpoint_row(key, source_method, target_method, endpoint)
-        row.update({"source_method": source_method, "target_method": target_method})
-        method_cross_rows.append(row)
-    method_cross_frame = pd.DataFrame(method_cross_rows)
-    method_cross_frame.to_csv(SOURCE / "sampling_method_3x3_transfer.tsv", sep="\t", index=False)
+    loseed_frame.to_csv(TABLES / "canonical_leave_one_seed_out.tsv", sep="\t", index=False)
 
     payload = {
         "design": {
             "canonical_seeds": list(SEEDS),
             "canonical_cross_combinations": 100,
-            "alternative_methods": list(METHODS),
-            "alternative_seeds": list(ALT_SEEDS),
             "biological_inference_unit": "deposited library",
             "technical_seed_combinations_are_not_independent_samples": True,
         },
@@ -452,10 +352,6 @@ def main() -> None:
         "canonical_cell_to_ensemble": cell_rows,
         "canonical_nested_convergence": convergence_rows,
         "canonical_leave_one_seed_out": loseed_rows,
-        "sampling_method_ensemble_rows": method_frame.to_dict("records"),
-        "sampling_method_3x3_rows": method_cross_frame.to_dict("records"),
-        "sampling_method_3x3_details": method_cross_details,
-        "alternative_details": alternative_details,
         "cell_order": {
             "tail_n": len(tail_names),
             "limb_n": len(limb_names),
@@ -464,11 +360,20 @@ def main() -> None:
         },
     }
     write_json(RESULTS / "sampling_robustness_results.json", payload)
-    print(json.dumps(serializable({
-        "canonical_summary": payload["canonical_summary"],
-        "canonical_ensemble": endpoint_row("ensemble", "ensemble", "ensemble", ensemble_endpoint),
-        "method_rows": method_frame.to_dict("records"),
-    }), indent=2), flush=True)
+    print(
+        json.dumps(
+            serializable(
+                {
+                    "canonical_summary": payload["canonical_summary"],
+                    "canonical_ensemble": endpoint_row(
+                        "ensemble", "ensemble", "ensemble", ensemble_endpoint
+                    ),
+                }
+            ),
+            indent=2,
+        ),
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

@@ -5,7 +5,6 @@ from __future__ import annotations
 import gzip
 import itertools
 import json
-import os
 from pathlib import Path
 
 import anndata as ad
@@ -15,8 +14,8 @@ from scipy import stats
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("HAIR_BREADTH_ROOT", PACKAGE / "analysis/hair_breadth"))
-READER_ROOT = PACKAGE / "reproducibility/frozen_readers"
+ROOT = PACKAGE / "analysis" / "hair_breadth"
+READER_ROOT = PACKAGE / "results" / "readers"
 RESULTS = ROOT / "results"
 
 
@@ -199,6 +198,7 @@ def resampling(
 
 
 def main() -> None:
+    RESULTS.mkdir(parents=True, exist_ok=True)
     metadata = pd.read_parquet(ROOT / "data/processed/hair_uce_metadata.parquet")
     cell_table = metadata[["library", "age", "wound", "phenotype", "biological_replicate", "blind_cluster", "broad_lineage"]].copy()
     scores = {}

@@ -5,7 +5,6 @@ from __future__ import annotations
 import gzip
 import hashlib
 import json
-import os
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -19,7 +18,7 @@ from scipy.io import mmread
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
+ROOT = PACKAGE
 RAW = ROOT / "data" / "raw"
 PROCESSED = ROOT / "data" / "processed"
 ASSETS = ROOT / "assets"
@@ -69,7 +68,11 @@ def write_counts(path: Path, counts: sparse.csr_matrix, obs: pd.DataFrame, genes
     var = pd.DataFrame(index=pd.Index(genes.astype(str), name=None))
     obj = ad.AnnData(X=counts, obs=obs, var=var)
     obj.write_h5ad(path, compression="gzip")
-    print(f"Wrote {path}: {obj.n_obs:,} cells x {obj.n_vars:,} genes", flush=True)
+    print(
+        f"Wrote {path.relative_to(ROOT)}: "
+        f"{obj.n_obs:,} cells x {obj.n_vars:,} genes",
+        flush=True,
+    )
 
 
 def parse_attributes(text: str) -> dict[str, str]:
@@ -267,7 +270,11 @@ def collapse_and_write(source_path: Path, output_path: Path, genes: np.ndarray, 
     collapsed = (obj.X.tocsr() @ mapping).astype(np.int32).tocsr()
     out = ad.AnnData(X=collapsed, obs=obj.obs.copy(), var=pd.DataFrame(index=symbols))
     out.write_h5ad(output_path, compression="gzip")
-    print(f"Wrote {output_path}: {out.n_obs:,} cells x {out.n_vars:,} genes", flush=True)
+    print(
+        f"Wrote {output_path.relative_to(ROOT)}: "
+        f"{out.n_obs:,} cells x {out.n_vars:,} genes",
+        flush=True,
+    )
 
 
 def main() -> None:

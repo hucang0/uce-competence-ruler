@@ -11,9 +11,9 @@ The minimal checkpoint-compatible model and inference modules under
   `9c416007be15ad6753dc84af4468c1dc10421ab9`
 - Upstream license: MIT
 
-The released model checkpoint and protein-token assets are not redistributed
-in this compact repository. `scripts/download_data.py` retrieves them from the
-upstream Figshare records and verifies the deposited MD5 values.
+The released model checkpoint and protein-token assets are not redistributed.
+`download_data.py` retrieves them from the upstream Figshare records and
+verifies their sizes and SHA-256 checksums.
 
 All public biological datasets remain governed by their source repositories
 and original studies.

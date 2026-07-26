@@ -5,7 +5,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import time
 from collections import OrderedDict
 from pathlib import Path
@@ -18,7 +17,7 @@ from torch.utils.data import DataLoader
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-ROOT = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
+ROOT = PACKAGE
 ASSETS = ROOT / "assets"
 PROVENANCE = ROOT / "provenance"
 
@@ -53,7 +52,10 @@ def main() -> None:
     token_path = ASSETS / "xla_pe_tokens.torch"
     meta_path = PROVENANCE / "xla_esm2_embedding.json"
     if output_path.exists() and token_path.exists() and meta_path.exists() and not args.force:
-        print(f"Reusing complete protein embeddings: {output_path}")
+        print(
+            "Reusing complete protein embeddings: "
+            f"{output_path.relative_to(ROOT)}"
+        )
         return
     if args.force:
         for path in (matrix_path, progress_path, output_path, token_path, meta_path):
@@ -77,12 +79,14 @@ def main() -> None:
         matrix.flush()
 
     model_name = "esm2_t48_15B_UR50D"
-    checkpoint = Path.home() / ".cache" / "torch" / "hub" / "checkpoints" / f"{model_name}.pt"
+    checkpoint = ASSETS / f"{model_name}.pt"
     expected_bytes = 30_258_341_762
     if not checkpoint.exists() or checkpoint.stat().st_size != expected_bytes:
-        raise RuntimeError(f"Incomplete ESM2-15B checkpoint: {checkpoint}")
+        raise RuntimeError(
+            f"Incomplete ESM2-15B checkpoint: {checkpoint.relative_to(ROOT)}"
+        )
     print(f"Loading {model_name} ({checkpoint.stat().st_size / 2**30:.1f} GiB)", flush=True)
-    model, alphabet = esm.pretrained.load_model_and_alphabet(model_name)
+    model, alphabet = esm.pretrained.load_model_and_alphabet(str(checkpoint))
     model = model.eval().requires_grad_(False)
     if args.precision == "float16":
         model = model.half()
@@ -167,7 +171,7 @@ def main() -> None:
         "max_residues": 1022,
         "n_proteins": n,
         "embedding_dim": 5120,
-        "protein_fasta": str(fasta),
+        "protein_fasta": str(fasta.relative_to(ROOT)),
         "protein_fasta_sha256": sha256(fasta),
         "checkpoint_sha256": sha256(checkpoint),
         "protein_embeddings_sha256": sha256(output_path),
@@ -177,7 +181,6 @@ def main() -> None:
         "n_chromosome_tokens": len(chromosome_levels),
         "chromosome_levels": chromosome_levels,
         "chromosome_seed": 8355,
-        "gpu": torch.cuda.get_device_name(0),
         "torch": torch.__version__,
         "esm": esm.__version__,
     }

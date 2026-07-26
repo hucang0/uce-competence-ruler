@@ -14,9 +14,9 @@ from scipy import sparse
 
 
 ROOT = Path(__file__).resolve().parents[1]
-AMPHIBIAN = ROOT.parent
+REPOSITORY = ROOT.parents[1]
 CONFIG_PATH = ROOT / "config" / "locked_reanalysis.json"
-LOCK_PATH = ROOT / "provenance" / "ANALYSIS_LOCK.sha256"
+LOCK_PATH = ROOT / "METHODS.sha256"
 
 
 def load_config() -> dict:
@@ -41,8 +41,16 @@ def serializable(value):
     if isinstance(value, (np.bool_,)):
         return bool(value)
     if isinstance(value, Path):
-        return str(value)
+        return public_path(value)
     return value
+
+
+def public_path(path: Path) -> str:
+    resolved = path.resolve()
+    try:
+        return str(resolved.relative_to(REPOSITORY))
+    except ValueError:
+        return path.name
 
 
 def write_json(path: Path, payload: object) -> None:

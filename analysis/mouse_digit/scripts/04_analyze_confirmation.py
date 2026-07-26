@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -13,8 +12,8 @@ import pandas as pd
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-AMPHIBIAN = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
-ROOT = Path(os.environ.get("MOUSE_DIGIT_EXTENSION_ROOT", PACKAGE / "analysis" / "mouse_digit"))
+AMPHIBIAN = PACKAGE
+ROOT = PACKAGE / "analysis" / "mouse_digit"
 PROCESSED = ROOT / "data" / "processed"
 EMBEDDINGS = ROOT / "embeddings"
 RESULTS = ROOT / "results"

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import itertools
 import json
-import os
 import sys
 from pathlib import Path
 
@@ -15,8 +14,8 @@ from scipy import stats
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-AMPHIBIAN = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
-ROOT = Path(os.environ.get("MOUSE_DIGIT_EXTENSION_ROOT", PACKAGE / "analysis" / "mouse_digit"))
+AMPHIBIAN = PACKAGE
+ROOT = PACKAGE / "analysis" / "mouse_digit"
 sys.path.insert(0, str(PACKAGE / "analysis" / "core_frog" / "scripts"))
 import importlib
 
@@ -25,6 +24,7 @@ analysis = importlib.import_module("03_analyze")
 PROCESSED = ROOT / "data" / "processed"
 EMBEDDINGS = ROOT / "embeddings"
 RESULTS = ROOT / "results"
+READERS = PACKAGE / "results" / "readers"
 RESULTS.mkdir(parents=True, exist_ok=True)
 
 
@@ -122,6 +122,7 @@ def evaluate_reader(name: str, reader: np.ndarray, target: np.ndarray, metadata:
 
 
 def main() -> None:
+    READERS.mkdir(parents=True, exist_ok=True)
     metadata = pd.read_parquet(PROCESSED / "mouse_digit_metadata.parquet")
     source_obj = ad.read_h5ad(AMPHIBIAN / "data" / "processed" / "tail_roc_epidermis_counts.h5ad", backed="r")
     source_obs = source_obj.obs.copy()
@@ -133,6 +134,7 @@ def main() -> None:
         source = np.load(AMPHIBIAN / "embeddings" / f"tail_native_uce_seed{seed}.npy", mmap_mode="r")
         organizer = analysis.fit_source_reader(source, source_obs).direction
         competence = competence_reader(seed)
+        np.save(READERS / f"frog_limb_competence_reader_seed{seed}.npy", competence)
         directions[f"organizer_seed{seed}"] = organizer
         directions[f"competence_seed{seed}"] = competence
         target = np.load(EMBEDDINGS / f"mouse_digit_native_uce_seed{seed}.npy", mmap_mode="r")

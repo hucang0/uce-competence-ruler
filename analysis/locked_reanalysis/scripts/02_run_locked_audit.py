@@ -23,6 +23,7 @@ from locked_common import (
     load_rarefied_counts,
     load_target_metadata,
     matched_contrasts,
+    public_path,
     read_obs,
     reader_from_library_centroids,
     resolve_root,
@@ -524,7 +525,11 @@ def input_manifest(config: dict) -> dict:
             ROOT / "embeddings" / f"mouse_digit_confirmation_rarefied500_uce_seed{seed}.npy"
         )
     return {
-        name: {"path": str(path), "bytes": path.stat().st_size, "sha256": sha256(path)}
+        name: {
+            "path": public_path(path),
+            "bytes": path.stat().st_size,
+            "sha256": sha256(path),
+        }
         for name, path in paths.items()
     }
 

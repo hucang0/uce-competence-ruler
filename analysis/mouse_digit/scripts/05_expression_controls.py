@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 from pathlib import Path
 
@@ -16,8 +15,8 @@ from sklearn.decomposition import TruncatedSVD
 
 
 PACKAGE = Path(__file__).resolve().parents[3]
-AMPHIBIAN = Path(os.environ.get("AMPHIBIAN_COMPETENCE_ROOT", PACKAGE))
-ROOT = Path(os.environ.get("MOUSE_DIGIT_EXTENSION_ROOT", PACKAGE / "analysis" / "mouse_digit"))
+AMPHIBIAN = PACKAGE
+ROOT = PACKAGE / "analysis" / "mouse_digit"
 PROCESSED = ROOT / "data" / "processed"
 RESULTS = ROOT / "results"
 HOMEOL = re.compile(r"\.(?:L|S)$", re.IGNORECASE)

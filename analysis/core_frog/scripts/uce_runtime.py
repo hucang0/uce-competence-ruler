@@ -17,6 +17,17 @@ from torch import nn
 from torch.utils.data import DataLoader, Dataset
 
 
+ROOT = Path(__file__).resolve().parents[3]
+
+
+def public_path(path: Path) -> str:
+    resolved = path.resolve()
+    try:
+        return str(resolved.relative_to(ROOT))
+    except ValueError:
+        return path.name
+
+
 @dataclass(frozen=True)
 class GeneMap:
     source_columns: np.ndarray
@@ -212,7 +223,7 @@ def run_dataset(
     if progress_path.exists():
         completed = int(json.loads(progress_path.read_text()).get("completed", 0))
     if completed >= n and metadata_path.exists():
-        print(f"Reusing {output_path}", flush=True)
+        print(f"Reusing {public_path(output_path)}", flush=True)
         return json.loads(metadata_path.read_text())
     with gzip.open(barcode_path, "wt") as handle:
         for barcode in barcodes:
@@ -265,8 +276,8 @@ def run_dataset(
     recognized = counts[:, gene_map.source_columns]
     detected = np.diff(recognized.indptr)
     metadata = {
-        "input": str(input_path),
-        "output": str(output_path),
+        "input": public_path(input_path),
+        "output": public_path(output_path),
         "species": species,
         "seed": seed,
         "n_cells": n,
@@ -280,7 +291,6 @@ def run_dataset(
         "mean_embedding_norm": float(norms.mean()),
         "min_embedding_norm": float(norms.min()),
         "max_embedding_norm": float(norms.max()),
-        "device": torch.cuda.get_device_name(0),
     }
     metadata_path.write_text(json.dumps(metadata, indent=2) + "\n")
     progress_path.write_text(json.dumps({"completed": n, "total": n}, indent=2) + "\n")

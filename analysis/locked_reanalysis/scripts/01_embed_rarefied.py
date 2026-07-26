@@ -72,7 +72,6 @@ def main() -> None:
         {
             "analysis_id": config["analysis_id"],
             "lock_verified_files": verified,
-            "device": torch.cuda.get_device_name(0),
             "torch": torch.__version__,
             "records": records,
         },

@@ -40,7 +40,7 @@ def extension_config() -> dict:
 
 
 def verify_extension_lock() -> list[dict[str, str]]:
-    path = EXTENSION / "provenance" / "EXTENSION_LOCK.sha256"
+    path = EXTENSION / "METHODS.sha256"
     records = []
     for line in path.read_text().splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
